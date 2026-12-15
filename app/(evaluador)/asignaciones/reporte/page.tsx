@@ -22,32 +22,57 @@ function ReporteContenido() {
     paciente: Patient;
     resultado: Result;
   } | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      setError("No se especificó el identificador del reporte.");
+      setCargando(false);
+      return;
+    }
     void cargar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   async function cargar() {
-    const assessment = await obtenerAsignacion(id);
-    if (!assessment) return;
-    const [test, paciente, resultado] = await Promise.all([
-      obtenerTest(assessment.testId),
-      obtenerPaciente(assessment.patientId),
-      obtenerResultadoPorAssessment(id),
-    ]);
-    if (!test || !paciente || !resultado) return;
-    setDatos({ assessment, test, paciente, resultado });
+    setCargando(true);
+    setError(null);
+    try {
+      const assessment = await obtenerAsignacion(id);
+      if (!assessment) {
+        setError("No se encontró la evaluación solicitada.");
+        return;
+      }
+      const [test, paciente, resultado] = await Promise.all([
+        obtenerTest(assessment.testId),
+        obtenerPaciente(assessment.patientId),
+        obtenerResultadoPorAssessment(id),
+      ]);
+      if (!test || !paciente || !resultado) {
+        setError("El reporte está incompleto o aún no ha sido calculado.");
+        return;
+      }
+      setDatos({ assessment, test, paciente, resultado });
+    } catch (err) {
+      console.error("Error al cargar reporte:", err);
+      setError("No se pudo cargar el reporte clínico.");
+    } finally {
+      setCargando(false);
+    }
   }
 
   function textoPlano(): string {
     if (!datos) return "";
-    const { test, paciente, resultado } = datos;
+    const { assessment, test, paciente, resultado } = datos;
+    const clasificacionesSueltas = Object.entries(resultado.clasificaciones ?? {}).filter(
+      ([k]) => !(k in resultado.puntuacionesDirectas)
+    );
     const lineas = [
       "REPORTE CLINICO - SALUS PSICOMETRICO",
       "=====================================",
       `Paciente: ${paciente.nombreCompleto}`,
-      `Edad: ${paciente.edad} | Sexo: ${paciente.sexo} | Fecha de nacimiento: ${paciente.fechaNacimiento}`,
+      `Edad al evaluar: ${assessment.pacienteEdad} | Sexo: ${paciente.sexo} | Fecha de nacimiento: ${paciente.fechaNacimiento}`,
       `Prueba aplicada: ${test.nombre} (${test.codigo})`,
       `Fecha de cálculo: ${new Date(resultado.fechaCalculo).toLocaleString("es-MX")}`,
       "-------------------------------------",
@@ -57,6 +82,12 @@ function ReporteContenido() {
       ),
       ...(Object.keys(resultado.percentiles).length
         ? ["Percentiles / escalares:", ...Object.entries(resultado.percentiles).map(([k, v]) => `  ${k}: ${v}`)]
+        : []),
+      ...(clasificacionesSueltas.length
+        ? [
+            "Clasificación:",
+            ...clasificacionesSueltas.map(([k, v]) => `  ${k.replace(/_/g, " ")}: ${v}`),
+          ]
         : []),
       `Nivel de riesgo: ${resultado.nivelRiesgo.toUpperCase()}`,
       "-------------------------------------",
@@ -80,16 +111,34 @@ function ReporteContenido() {
     if (!datos) return;
     const { jsPDF } = await import("jspdf");
     const pdfDoc = new jsPDF();
-    const lineas = pdfDoc.splitTextToSize(textoPlano(), 180);
     pdfDoc.setFont("courier", "normal");
     pdfDoc.setFontSize(10);
-    pdfDoc.text(lineas, 14, 16);
+
+    // Reemplaza guiones largos tipográficos no presentes en WinAnsi/courier estándar
+    const contenidoSeguro = textoPlano().replace(/[\u2013\u2014]/g, "-");
+    const lineas: string[] = pdfDoc.splitTextToSize(contenidoSeguro, 180);
+    const alturaPagina = pdfDoc.internal.pageSize.getHeight();
+    const margenSup = 16;
+    const margenInf = 16;
+    const interlineado = 5.5;
+    let y = margenSup;
+
+    for (const linea of lineas) {
+      if (y + interlineado > alturaPagina - margenInf) {
+        pdfDoc.addPage();
+        y = margenSup;
+      }
+      pdfDoc.text(linea, 14, y);
+      y += interlineado;
+    }
+
     pdfDoc.save(`reporte_${datos.test.codigo}_${datos.paciente.nombreCompleto.replace(/\s+/g, "_")}.pdf`);
   }
 
-  if (!datos) return <p className="text-clinical-slate-400">Cargando reporte…</p>;
+  if (cargando) return <p className="text-clinical-slate-400">Cargando reporte…</p>;
+  if (error || !datos) return <p className="text-red-600">{error ?? "No se encontró el reporte."}</p>;
 
-  const { test, paciente, resultado } = datos;
+  const { assessment, test, paciente, resultado } = datos;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -99,7 +148,7 @@ function ReporteContenido() {
           <Button variant="secondary" onClick={descargarTexto}>
             <FileText className="h-4 w-4" /> Texto plano
           </Button>
-          <Button onClick={descargarPDF}>
+          <Button onClick={() => void descargarPDF()}>
             <FileDown className="h-4 w-4" /> PDF
           </Button>
         </div>
@@ -109,7 +158,7 @@ function ReporteContenido() {
         <p className="text-sm text-clinical-slate-500">Paciente</p>
         <p className="font-medium text-clinical-slate-800">{paciente.nombreCompleto}</p>
         <p className="text-sm text-clinical-slate-500">
-          {paciente.edad} años · {paciente.sexo} · Nacimiento: {paciente.fechaNacimiento}
+          {assessment.pacienteEdad} años · {paciente.sexo} · Nacimiento: {paciente.fechaNacimiento}
         </p>
       </Card>
 

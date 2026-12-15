@@ -28,28 +28,34 @@ function RemotoContenido() {
       return;
     }
     void cargar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   async function cargar() {
-    const assessment = await obtenerAsignacion(token);
-    if (!assessment) {
-      setError("Este enlace no es válido o ha expirado.");
-      return;
+    try {
+      const assessment = await obtenerAsignacion(token);
+      if (!assessment) {
+        setError("Este enlace no es válido o ha expirado.");
+        return;
+      }
+      if (assessment.tokenExpiraEn && new Date(assessment.tokenExpiraEn) < new Date()) {
+        setError("Este enlace ha expirado. Solicite uno nuevo a su evaluador.");
+        return;
+      }
+      if (assessment.estado === "completado") {
+        setCompletado(true);
+        return;
+      }
+      const test = await obtenerTest(assessment.testId);
+      if (!test || test.tipo !== "autoinforme") {
+        setError("Esta evaluación no está disponible para responder a distancia.");
+        return;
+      }
+      setDatos({ assessment, test });
+    } catch (err) {
+      console.error("Error al cargar evaluación remota:", err);
+      setError("No se pudo cargar la evaluación. Verifique su conexión e intente de nuevo.");
     }
-    if (assessment.tokenExpiraEn && new Date(assessment.tokenExpiraEn) < new Date()) {
-      setError("Este enlace ha expirado. Solicite uno nuevo a su evaluador.");
-      return;
-    }
-    if (assessment.estado === "completado") {
-      setCompletado(true);
-      return;
-    }
-    const test = await obtenerTest(assessment.testId);
-    if (!test || test.tipo !== "autoinforme") {
-      setError("Esta evaluación no está disponible para responder a distancia.");
-      return;
-    }
-    setDatos({ assessment, test });
   }
 
   function verificarPin(e: React.FormEvent) {

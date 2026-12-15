@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { crearYFinalizarAplicacionDirecta } from "@/lib/assessments";
+import { calcularEdadAnios } from "@/lib/dates";
 import {
   calcularClasificaciones,
   calcularPercentiles,
@@ -46,23 +47,33 @@ export function LiveTestRunner({
   const [patientId, setPatientId] = useState<string>(patientIdInicial ?? "");
   const [tablas, setTablas] = useState<NormativeTable[]>([]);
   const [guardando, setGuardando] = useState(false);
+  const [errorGuardar, setErrorGuardar] = useState<string | null>(null);
   const [resultadoGuardado, setResultadoGuardado] = useState<Result | null>(null);
 
   const pregunta = test.preguntas[pasoActual];
-  const progreso = Math.round(((pasoActual + 1) / test.preguntas.length) * 100);
+  const progreso =
+    test.preguntas.length > 0 ? Math.round(((pasoActual + 1) / test.preguntas.length) * 100) : 0;
   const pacienteSeleccionado = pacientes.find((p) => p.id === patientId) ?? null;
 
   useEffect(() => {
     if (fase !== "resultado" || !test.requiereBaremo) return;
-    void getDocs(query(collection(db, "normative_tables"), where("testId", "==", test.id))).then(
-      (snap) => setTablas(snap.docs.map((d) => d.data() as NormativeTable))
-    );
+    void getDocs(query(collection(db, "normative_tables"), where("testId", "==", test.id)))
+      .then((snap) => setTablas(snap.docs.map((d) => d.data() as NormativeTable)))
+      .catch((err) => console.error("Error al cargar baremos:", err));
   }, [fase, test.id, test.requiereBaremo]);
 
   const preview = useMemo(() => {
     const puntuacionesDirectas = calcularPuntuacionesDirectas(test, respuestas);
-    const percentiles = pacienteSeleccionado
-      ? calcularPercentiles(tablas, test, pacienteSeleccionado, puntuacionesDirectas)
+    const pacienteParaBaremo = pacienteSeleccionado
+      ? {
+          edad: pacienteSeleccionado.fechaNacimiento
+            ? calcularEdadAnios(pacienteSeleccionado.fechaNacimiento)
+            : pacienteSeleccionado.edad,
+          sexo: pacienteSeleccionado.sexo,
+        }
+      : null;
+    const percentiles = pacienteParaBaremo
+      ? calcularPercentiles(tablas, test, pacienteParaBaremo, puntuacionesDirectas)
       : {};
     const clasificaciones = calcularClasificaciones(test, puntuacionesDirectas);
     const nivelRiesgo = determinarNivelRiesgo(test, puntuacionesDirectas, percentiles, clasificaciones);
@@ -70,6 +81,7 @@ export function LiveTestRunner({
   }, [test, respuestas, pacienteSeleccionado, tablas]);
 
   function responder(valor: number | string) {
+    if (!pregunta) return;
     const nuevasRespuestas = { ...respuestas, [pregunta.id]: valor };
     setRespuestas(nuevasRespuestas);
     if (pasoActual + 1 < test.preguntas.length) {
@@ -82,6 +94,7 @@ export function LiveTestRunner({
   async function guardar() {
     if (!pacienteSeleccionado) return;
     setGuardando(true);
+    setErrorGuardar(null);
     try {
       const { resultado } = await crearYFinalizarAplicacionDirecta({
         testId: test.id,
@@ -93,6 +106,9 @@ export function LiveTestRunner({
       });
       setResultadoGuardado(resultado);
       setFase("guardado");
+    } catch (err) {
+      console.error("Error al guardar resultado:", err);
+      setErrorGuardar("No se pudo guardar el resultado en el expediente. Intente de nuevo.");
     } finally {
       setGuardando(false);
     }
@@ -182,11 +198,12 @@ export function LiveTestRunner({
               </option>
             ))}
           </select>
+          {errorGuardar && <p className="mb-3 text-sm text-red-600">{errorGuardar}</p>}
           <div className="flex gap-2">
             <Button variant="secondary" onClick={onSalir}>
               Descartar y salir
             </Button>
-            <Button disabled={!pacienteSeleccionado || guardando} onClick={guardar}>
+            <Button disabled={!pacienteSeleccionado || guardando} onClick={() => void guardar()}>
               {guardando ? "Guardando…" : "Guardar en expediente"}
             </Button>
           </div>

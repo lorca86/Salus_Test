@@ -19,18 +19,27 @@ function EjecutarContenido() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!usuario || !testId) return;
-    obtenerTest(testId).then((t) => {
-      if (!t) {
-        setError("No se encontró la prueba solicitada.");
-        return;
-      }
-      if (t.tipo !== "autoinforme") {
-        setError("Esta prueba es de observación clínica; inícala desde el catálogo.");
-        return;
-      }
-      setTest(t);
-    });
+    if (!usuario) return;
+    if (!testId) {
+      setError("No se especificó ninguna prueba.");
+      return;
+    }
+    obtenerTest(testId)
+      .then((t) => {
+        if (!t) {
+          setError("No se encontró la prueba solicitada.");
+          return;
+        }
+        if (t.tipo !== "autoinforme") {
+          setError("Esta prueba es de observación clínica; inícala desde el catálogo.");
+          return;
+        }
+        setTest(t);
+      })
+      .catch((err) => {
+        console.error("Error al cargar prueba:", err);
+        setError("No se pudo cargar la prueba solicitada.");
+      });
     // La lista de pacientes es secundaria (solo para adjuntar/guardar): si
     // falla, la prueba debe poder correr igual, sin paciente.
     listarPacientes(usuario.uid)

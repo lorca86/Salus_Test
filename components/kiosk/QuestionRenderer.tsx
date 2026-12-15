@@ -7,12 +7,14 @@ interface QuestionRendererProps {
   pregunta: Pregunta;
   valorSeleccionado: number | string | undefined;
   onResponder: (valor: number | string) => void;
+  deshabilitado?: boolean;
 }
 
 export function QuestionRenderer({
   pregunta,
   valorSeleccionado,
   onResponder,
+  deshabilitado = false,
 }: QuestionRendererProps) {
   const disposicion =
     pregunta.tipo === "likert" || pregunta.tipo === "si_no"
@@ -31,9 +33,10 @@ export function QuestionRenderer({
             <button
               key={String(opcion.valor)}
               type="button"
+              disabled={deshabilitado}
               onClick={() => onResponder(opcion.valor)}
               className={clsx(
-                "rounded-2xl border-2 px-4 py-3 text-left text-base font-medium transition-colors sm:px-6 sm:py-5 sm:text-lg",
+                "rounded-2xl border-2 px-4 py-3 text-left text-base font-medium transition-colors disabled:opacity-60 sm:px-6 sm:py-5 sm:text-lg",
                 seleccionada
                   ? "border-clinical-blue-600 bg-clinical-blue-50 text-clinical-blue-700"
                   : "border-clinical-slate-200 bg-white text-clinical-slate-700 hover:border-clinical-slate-300"

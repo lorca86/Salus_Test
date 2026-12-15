@@ -6,7 +6,7 @@ import { KioskLock } from "@/components/kiosk/KioskLock";
 import { TestRunner } from "@/components/kiosk/TestRunner";
 import { obtenerAsignacion } from "@/lib/assessments";
 import { obtenerTest } from "@/lib/catalog";
-import { kioscoBloqueado } from "@/lib/kiosk";
+import { bloquearKiosco, kioscoBloqueado } from "@/lib/kiosk";
 import type { Assessment, TestDefinition } from "@/lib/types";
 
 function KioskoPruebaContenido() {
@@ -26,27 +26,42 @@ function KioskoPruebaContenido() {
   }, []);
 
   useEffect(() => {
-    if (bloqueado || !assessmentId) return;
+    if (bloqueado) return;
+    if (!assessmentId) {
+      setError("No se especificó ninguna evaluación.");
+      return;
+    }
     void cargar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bloqueado, assessmentId]);
 
   async function cargar() {
-    const assessment = await obtenerAsignacion(assessmentId);
-    if (!assessment) {
-      setError("No se encontró la evaluación solicitada.");
-      return;
+    try {
+      const assessment = await obtenerAsignacion(assessmentId);
+      if (!assessment) {
+        setError("No se encontró la evaluación solicitada.");
+        return;
+      }
+      if (assessment.estado === "completado") {
+        bloquearKiosco();
+        setCompletado(true);
+        return;
+      }
+      const test = await obtenerTest(assessment.testId);
+      if (!test) {
+        setError("No se pudo cargar el test.");
+        return;
+      }
+      // Blindaje adicional: nunca ejecutar en tablet/kiosco un test de observación.
+      if (test.tipo !== "autoinforme") {
+        setError("Este test es de aplicación exclusiva del evaluador y no puede ejecutarse en la tablet.");
+        return;
+      }
+      setDatos({ assessment, test });
+    } catch (err) {
+      console.error("Error al cargar evaluación en kiosco:", err);
+      setError("No se pudo cargar la evaluación. Verifique la conexión e intente de nuevo.");
     }
-    const test = await obtenerTest(assessment.testId);
-    if (!test) {
-      setError("No se pudo cargar el test.");
-      return;
-    }
-    // Blindaje adicional: nunca ejecutar en tablet/kiosco un test de observación.
-    if (test.tipo !== "autoinforme") {
-      setError("Este test es de aplicación exclusiva del evaluador y no puede ejecutarse en la tablet.");
-      return;
-    }
-    setDatos({ assessment, test });
   }
 
   if (bloqueado) {

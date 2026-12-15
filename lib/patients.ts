@@ -5,7 +5,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  orderBy,
   query,
   where,
 } from "firebase/firestore";
@@ -23,11 +22,12 @@ export async function crearPaciente(
 export async function listarPacientes(evaluadorId: string): Promise<Patient[]> {
   const q = query(
     collection(db, "patients"),
-    where("evaluadorId", "==", evaluadorId),
-    orderBy("fechaRegistro", "desc")
+    where("evaluadorId", "==", evaluadorId)
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Patient, "id">) }));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...(d.data() as Omit<Patient, "id">) }))
+    .sort((a, b) => (b.fechaRegistro ?? "").localeCompare(a.fechaRegistro ?? ""));
 }
 
 export async function obtenerPaciente(id: string): Promise<Patient | null> {
@@ -38,9 +38,15 @@ export async function obtenerPaciente(id: string): Promise<Patient | null> {
 // Borra el expediente y, en cascada, todas sus evaluaciones y resultados
 // asociados (de lo contrario quedarían huérfanos referenciando un
 // patientId que ya no existe).
-export async function eliminarPaciente(id: string): Promise<void> {
+export async function eliminarPaciente(id: string, evaluadorId: string): Promise<void> {
   const [assessmentsSnap, resultadosSnap] = await Promise.all([
-    getDocs(query(collection(db, "assessments"), where("patientId", "==", id))),
+    getDocs(
+      query(
+        collection(db, "assessments"),
+        where("evaluadorId", "==", evaluadorId),
+        where("patientId", "==", id)
+      )
+    ),
     getDocs(query(collection(db, "results"), where("patientId", "==", id))),
   ]);
   await Promise.all([

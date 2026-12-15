@@ -1,5 +1,4 @@
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -14,6 +13,7 @@ import { db } from "@/lib/firebase";
 import { generarTokenAcceso, generarPinAcceso } from "@/lib/tokens";
 import { calcularResultado } from "@/lib/scoring/engine";
 import { calcularADOS2 } from "@/lib/scoring/custom/ados2";
+import { calcularEdadAnios, calcularEdadMeses } from "@/lib/dates";
 import type {
   Assessment,
   ModalidadAplicacion,
@@ -23,12 +23,19 @@ import type {
   TestDefinition,
 } from "@/lib/types";
 
+function edadActualPaciente(paciente: Pick<Patient, "edad"> & { fechaNacimiento?: string }): number {
+  if (paciente.fechaNacimiento) {
+    return calcularEdadAnios(paciente.fechaNacimiento);
+  }
+  return paciente.edad;
+}
+
 export async function crearAsignacion(params: {
   testId: string;
   patientId: string;
   evaluadorId: string;
   modalidad: ModalidadAplicacion;
-  paciente: Pick<Patient, "edad" | "sexo">;
+  paciente: Pick<Patient, "edad" | "sexo"> & { fechaNacimiento?: string };
 }): Promise<Assessment> {
   const token = generarTokenAcceso();
   // El token es también el ID del documento: así el enlace remoto (o la
@@ -44,7 +51,7 @@ export async function crearAsignacion(params: {
     modalidad: params.modalidad,
     estado: "pendiente",
     respuestas: {},
-    pacienteEdad: params.paciente.edad,
+    pacienteEdad: edadActualPaciente(params.paciente),
     pacienteSexo: params.paciente.sexo,
     creadoEn: new Date().toISOString(),
     // El PIN es una fricción de UI adicional al enlace (se entrega por un
@@ -81,15 +88,20 @@ export async function finalizarAsignacion(
   assessment: Assessment,
   test: TestDefinition
 ): Promise<void> {
-  const tablasSnap = await getDocs(
-    query(collection(db, "normative_tables"), where("testId", "==", test.id))
-  );
-  const tablas = tablasSnap.docs.map((d) => d.data() as NormativeTable);
+  let tablas: NormativeTable[] = [];
+  if (test.requiereBaremo) {
+    const tablasSnap = await getDocs(
+      query(collection(db, "normative_tables"), where("testId", "==", test.id))
+    );
+    tablas = tablasSnap.docs.map((d) => d.data() as NormativeTable);
+  }
 
   const paciente = { edad: assessment.pacienteEdad, sexo: assessment.pacienteSexo };
   const resultado = calcularResultado(assessment, test, paciente, tablas);
 
-  await addDoc(collection(db, "results"), resultado);
+  // Usar assessment.id como ID del resultado garantiza idempotencia y evita
+  // resultados duplicados si el envío se reintenta.
+  await setDoc(doc(db, "results", assessment.id), resultado);
   await updateDoc(doc(db, "assessments", assessment.id), {
     estado: "completado",
     completadoEn: new Date().toISOString(),
@@ -104,11 +116,12 @@ export async function crearYFinalizarAplicacionDirecta(params: {
   patientId: string;
   evaluadorId: string;
   respuestas: Record<string, number | string>;
-  paciente: Pick<Patient, "edad" | "sexo">;
+  paciente: Pick<Patient, "edad" | "sexo"> & { fechaNacimiento?: string };
   test: TestDefinition;
 }): Promise<{ assessment: Assessment; resultado: Result }> {
   const token = generarTokenAcceso();
   const ahora = new Date().toISOString();
+  const edadActual = edadActualPaciente(params.paciente);
   const assessment: Assessment = {
     id: token,
     testId: params.testId,
@@ -118,7 +131,7 @@ export async function crearYFinalizarAplicacionDirecta(params: {
     modalidad: "presencial",
     estado: "completado",
     respuestas: params.respuestas,
-    pacienteEdad: params.paciente.edad,
+    pacienteEdad: edadActual,
     pacienteSexo: params.paciente.sexo,
     iniciadoEn: ahora,
     completadoEn: ahora,
@@ -126,23 +139,22 @@ export async function crearYFinalizarAplicacionDirecta(params: {
   };
   await setDoc(doc(db, "assessments", token), assessment);
 
-  const tablasSnap = await getDocs(
-    query(collection(db, "normative_tables"), where("testId", "==", params.testId))
+  let tablas: NormativeTable[] = [];
+  if (params.test.requiereBaremo) {
+    const tablasSnap = await getDocs(
+      query(collection(db, "normative_tables"), where("testId", "==", params.testId))
+    );
+    tablas = tablasSnap.docs.map((d) => d.data() as NormativeTable);
+  }
+  const resultadoData = calcularResultado(
+    assessment,
+    params.test,
+    { edad: edadActual, sexo: params.paciente.sexo },
+    tablas
   );
-  const tablas = tablasSnap.docs.map((d) => d.data() as NormativeTable);
-  const resultadoData = calcularResultado(assessment, params.test, params.paciente, tablas);
-  const resultRef = await addDoc(collection(db, "results"), resultadoData);
+  await setDoc(doc(db, "results", token), resultadoData);
 
-  return { assessment, resultado: { id: resultRef.id, ...resultadoData } };
-}
-
-function edadEnMeses(fechaNacimientoISO: string, fechaReferencia: Date): number {
-  const nacimiento = new Date(fechaNacimientoISO);
-  let meses =
-    (fechaReferencia.getFullYear() - nacimiento.getFullYear()) * 12 +
-    (fechaReferencia.getMonth() - nacimiento.getMonth());
-  if (fechaReferencia.getDate() < nacimiento.getDate()) meses--;
-  return meses;
+  return { assessment, resultado: { id: token, ...resultadoData } };
 }
 
 // Finaliza una observación con algoritmo personalizado (p.ej. ADOS-2), cuyo
@@ -155,7 +167,7 @@ export async function finalizarObservacionPersonalizada(
   test: TestDefinition,
   paciente: Pick<Patient, "fechaNacimiento">
 ): Promise<Result> {
-  const meses = edadEnMeses(paciente.fechaNacimiento, new Date());
+  const meses = calcularEdadMeses(paciente.fechaNacimiento, new Date());
   const { puntuacionesDirectas, clasificaciones, nivelRiesgo } = calcularADOS2(
     test.codigo,
     assessment.respuestas,
@@ -165,11 +177,12 @@ export async function finalizarObservacionPersonalizada(
   const entradas = Object.entries(puntuacionesDirectas)
     .map(([k, v]) => `${k}: ${v}`)
     .join(", ");
-  const resumenTexto = `${test.nombre} — ${entradas}. ${Object.values(clasificaciones).join(" · ")}`;
+  const resumenTexto = `${test.nombre} - ${entradas}. ${Object.values(clasificaciones).join(" · ")}`;
 
   const resultadoData: Omit<Result, "id"> = {
     assessmentId: assessment.id,
     patientId: assessment.patientId,
+    evaluadorId: assessment.evaluadorId,
     testId: test.id,
     puntuacionesDirectas,
     puntuacionesConvertidas: {},
@@ -180,13 +193,13 @@ export async function finalizarObservacionPersonalizada(
     fechaCalculo: new Date().toISOString(),
   };
 
-  const resultRef = await addDoc(collection(db, "results"), resultadoData);
+  await setDoc(doc(db, "results", assessment.id), resultadoData);
   await updateDoc(doc(db, "assessments", assessment.id), {
     estado: "completado",
     completadoEn: new Date().toISOString(),
   });
 
-  return { id: resultRef.id, ...resultadoData };
+  return { id: assessment.id, ...resultadoData };
 }
 
 // Borra una evaluación aplicada por error: el resultado asociado (si existe)

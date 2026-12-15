@@ -19,15 +19,29 @@ export function useAuth(): EstadoAuth {
   });
 
   useEffect(() => {
+    let activo = true;
     const unsubscribe = observarSesion(async (user) => {
+      if (!activo) return;
       if (!user) {
         setEstado({ usuario: null, perfil: null, cargando: false });
         return;
       }
-      const perfil = await obtenerPerfil(user.uid);
-      setEstado({ usuario: user, perfil, cargando: false });
+      try {
+        const perfil = await obtenerPerfil(user.uid);
+        if (activo) {
+          setEstado({ usuario: user, perfil, cargando: false });
+        }
+      } catch (err) {
+        console.error("Error al cargar perfil del evaluador:", err);
+        if (activo) {
+          setEstado({ usuario: user, perfil: null, cargando: false });
+        }
+      }
     });
-    return unsubscribe;
+    return () => {
+      activo = false;
+      unsubscribe();
+    };
   }, []);
 
   return estado;

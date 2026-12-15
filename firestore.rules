@@ -47,9 +47,9 @@ service cloud.firestore {
     // Al paciente sin sesión solo se le permite ACTUALIZAR sus respuestas
     // (nunca leer resultados ni tocar otros campos sensibles).
     match /assessments/{assessmentId} {
-      allow get: if isOwnerEvaluador(resource.data.evaluadorId) || true;
-      allow list: if isSignedIn();
-      allow create: if isSignedIn();
+      allow get: if true;
+      allow list: if isOwnerEvaluador(resource.data.evaluadorId);
+      allow create: if isOwnerEvaluador(request.resource.data.evaluadorId);
       allow update: if isOwnerEvaluador(resource.data.evaluadorId) ||
         (resource.data.estado != 'completado' &&
          request.resource.data.diff(resource.data).affectedKeys()
@@ -59,14 +59,18 @@ service cloud.firestore {
 
     // Los resultados se generan automáticamente al finalizar una evaluación,
     // incluso desde el enlace remoto o la tablet SIN sesión de Firebase Auth.
-    // Igual que en `assessments`, se admite "create" sin login siempre que el
-    // resultado apunte a un assessment real y ya existente (mismo criterio de
-    // "conocer el ID impredecible" que protege el resto del flujo). Solo el
-    // evaluador autenticado puede leer, actualizar o borrar resultados.
+    // Se admite "create" sin login únicamente si el assessment existe y aún
+    // no está completado (evita duplicados o reescrituras posteriores).
+    // Para lectura/actualización/borrado se valida pertenencia al evaluador
+    // (manteniendo compatibilidad con resultados históricos sin `evaluadorId`).
     match /results/{resultId} {
-      allow read, update, delete: if isSignedIn();
+      allow get, update, delete: if isSignedIn() &&
+        (!('evaluadorId' in resource.data) || resource.data.evaluadorId == request.auth.uid);
+      allow list: if isSignedIn();
       allow create: if request.resource.data.assessmentId is string &&
-        exists(/databases/$(database)/documents/assessments/$(request.resource.data.assessmentId));
+        exists(/databases/$(database)/documents/assessments/$(request.resource.data.assessmentId)) &&
+        (get(/databases/$(database)/documents/assessments/$(request.resource.data.assessmentId)).data.estado != 'completado' ||
+         isOwnerEvaluador(get(/databases/$(database)/documents/assessments/$(request.resource.data.assessmentId)).data.evaluadorId));
     }
   }
 }

@@ -14,16 +14,24 @@ export default function ConfiguracionPage() {
   const [pin, setPin] = useState("");
   const [confirmarPin, setConfirmarPin] = useState("");
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const [esError, setEsError] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [pinGuardadoEnSesion, setPinGuardadoEnSesion] = useState(false);
+  const [avisoTablet, setAvisoTablet] = useState<string | null>(null);
+
+  const tienePin = Boolean(perfil?.pinSeguridad && perfil?.pinSalt) || pinGuardadoEnSesion;
 
   async function guardarPin(e: React.FormEvent) {
     e.preventDefault();
-    if (!usuario || !perfil) return;
+    if (!usuario) return;
+    setEsError(false);
     if (!esPinValido(pin)) {
+      setEsError(true);
       setMensaje("El PIN debe tener exactamente 4 dígitos.");
       return;
     }
     if (pin !== confirmarPin) {
+      setEsError(true);
       setMensaje("Los PIN no coinciden.");
       return;
     }
@@ -31,10 +39,25 @@ export default function ConfiguracionPage() {
     try {
       const salt = nanoid(16);
       const hash = await hashPin(pin, salt);
-      await crearOActualizarPerfil({ ...perfil, pinSalt: salt, pinSeguridad: hash });
+      const perfilBase = perfil ?? {
+        uid: usuario.uid,
+        email: usuario.email ?? "",
+        nombre: usuario.displayName ?? usuario.email ?? "Evaluador",
+        rol: "evaluador" as const,
+        pinSeguridad: "",
+        pinSalt: "",
+        creadoEn: new Date().toISOString(),
+      };
+      await crearOActualizarPerfil({ ...perfilBase, pinSalt: salt, pinSeguridad: hash });
+      setPinGuardadoEnSesion(true);
+      setAvisoTablet(null);
       setMensaje("PIN de seguridad actualizado correctamente.");
       setPin("");
       setConfirmarPin("");
+    } catch (err) {
+      console.error("Error al guardar PIN:", err);
+      setEsError(true);
+      setMensaje("No se pudo guardar el PIN. Verifique su conexión y permisos de Firestore.");
     } finally {
       setGuardando(false);
     }
@@ -42,6 +65,10 @@ export default function ConfiguracionPage() {
 
   function configurarEstaTablet() {
     if (!usuario) return;
+    if (!tienePin) {
+      setAvisoTablet("Primero configure y guarde un PIN de 4 dígitos para poder desbloquear la tablet.");
+      return;
+    }
     configurarEvaluadorKiosco(usuario.uid);
     bloquearKiosco();
     window.location.href = "/kiosko/";
@@ -75,7 +102,11 @@ export default function ConfiguracionPage() {
             onChange={(e) => setConfirmarPin(e.target.value.replace(/\D/g, ""))}
             className="w-full rounded-lg border border-clinical-slate-200 px-3 py-2 text-sm"
           />
-          {mensaje && <p className="text-sm text-clinical-slate-600">{mensaje}</p>}
+          {mensaje && (
+            <p className={`text-sm ${esError ? "text-red-600" : "text-clinical-slate-600"}`}>
+              {mensaje}
+            </p>
+          )}
           <Button type="submit" disabled={guardando}>
             {guardando ? "Guardando…" : "Guardar PIN"}
           </Button>
@@ -87,7 +118,13 @@ export default function ConfiguracionPage() {
         <p className="mb-4 text-sm text-clinical-slate-500">
           Configure este dispositivo como tablet de consultorio vinculada a su cuenta y PIN.
         </p>
-        <Button variant="secondary" onClick={configurarEstaTablet}>
+        {!tienePin && (
+          <p className="mb-3 text-xs text-amber-700">
+            Aún no has configurado un PIN. Guarda un PIN arriba antes de activar el Modo Tablet.
+          </p>
+        )}
+        {avisoTablet && <p className="mb-3 text-sm text-red-600">{avisoTablet}</p>}
+        <Button variant="secondary" disabled={!tienePin} onClick={configurarEstaTablet}>
           Configurar esta tablet
         </Button>
       </Card>

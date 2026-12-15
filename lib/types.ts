@@ -126,6 +126,7 @@ export interface Result {
   id: string;
   assessmentId: string;
   patientId: string;
+  evaluadorId?: string;
   testId: string;
   puntuacionesDirectas: Record<string, number>; // por dominio o "total"
   puntuacionesConvertidas: Record<string, number>;

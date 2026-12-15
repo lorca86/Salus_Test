@@ -17,11 +17,22 @@ export const auth = getAuth(app);
 
 // Cache local persistente: si la tablet pierde conexión a mitad de una prueba,
 // las escrituras a Firestore quedan encoladas y se sincronizan al reconectar.
-export const db =
-  typeof window !== "undefined"
-    ? initializeFirestore(app, {
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-      })
-    : getFirestore(app);
+// En HMR (desarrollo) o si la instancia ya fue iniciada, `initializeFirestore`
+// lanza un error; en ese caso (o si IndexedDB no está disponible) se reutiliza
+// `getFirestore(app)`.
+function crearFirestore() {
+  if (typeof window === "undefined") {
+    return getFirestore(app);
+  }
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    });
+  } catch {
+    return getFirestore(app);
+  }
+}
+
+export const db = crearFirestore();

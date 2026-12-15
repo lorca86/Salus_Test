@@ -272,7 +272,9 @@ export function determinarNivelRiesgo(
 // --- Orquestador ---------------------------------------------------------------
 
 export function calcularResultado(
-  assessment: Pick<Assessment, "id" | "testId" | "patientId" | "respuestas">,
+  assessment: Pick<Assessment, "id" | "testId" | "patientId" | "respuestas"> & {
+    evaluadorId?: string;
+  },
   test: TestDefinition,
   paciente: Pick<Patient, "edad" | "sexo">,
   tablasBaremo: NormativeTable[]
@@ -285,6 +287,7 @@ export function calcularResultado(
   return {
     assessmentId: assessment.id,
     patientId: assessment.patientId,
+    ...(assessment.evaluadorId ? { evaluadorId: assessment.evaluadorId } : {}),
     testId: test.id,
     puntuacionesDirectas,
     puntuacionesConvertidas: percentiles,
@@ -311,5 +314,5 @@ function generarResumenTexto(
     severo: "severo",
     pendiente: "pendiente",
   };
-  return `${test.nombre} — Puntuación(es): ${entradas}. Nivel de riesgo estimado: ${nivelTexto[nivelRiesgo]}.`;
+  return `${test.nombre} - Puntuación(es): ${entradas}. Nivel de riesgo estimado: ${nivelTexto[nivelRiesgo]}.`;
 }

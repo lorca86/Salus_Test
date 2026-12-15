@@ -6,6 +6,7 @@ import { PinPad } from "@/components/kiosk/PinPad";
 import { obtenerPerfil } from "@/lib/auth";
 import { verificarPin } from "@/lib/pin";
 import { desbloquearKiosco, obtenerEvaluadorKiosco } from "@/lib/kiosk";
+import { useAuth } from "@/lib/useAuth";
 
 export type MotivoBloqueo = "completado" | "inicial" | "manual";
 
@@ -28,6 +29,7 @@ const MAX_INTENTOS = 5;
  * de kiosco lo desmonta.
  */
 export function KioskLock({ motivo, onDesbloquear }: KioskLockProps) {
+  const { usuario, cargando: cargandoAuth } = useAuth();
   const [pin, setPin] = useState("");
   const [verificando, setVerificando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,17 +46,17 @@ export function KioskLock({ motivo, onDesbloquear }: KioskLockProps) {
   }, []);
 
   useEffect(() => {
-    if (pin.length === 4 && !verificando) {
+    if (pin.length === 4 && !verificando && !cargandoAuth) {
       void verificar();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pin]);
+  }, [pin, cargandoAuth]);
 
   async function verificar() {
     setVerificando(true);
     setError(null);
     try {
-      const uid = obtenerEvaluadorKiosco();
+      const uid = obtenerEvaluadorKiosco() ?? usuario?.uid ?? null;
       if (!uid) {
         setError("Esta tablet no tiene un evaluador configurado. Contacte al administrador.");
         return;
@@ -62,6 +64,10 @@ export function KioskLock({ motivo, onDesbloquear }: KioskLockProps) {
       const perfil = await obtenerPerfil(uid);
       if (!perfil) {
         setError("No se encontró el perfil del evaluador.");
+        return;
+      }
+      if (!perfil.pinSeguridad || !perfil.pinSalt) {
+        setError("El evaluador aún no ha configurado un PIN de seguridad.");
         return;
       }
       const esValido = await verificarPin(pin, perfil.pinSalt, perfil.pinSeguridad);
@@ -79,6 +85,9 @@ export function KioskLock({ motivo, onDesbloquear }: KioskLockProps) {
           : "PIN incorrecto. Intente nuevamente."
       );
       setTimeout(() => setShake(false), 400);
+    } catch (err) {
+      console.error("Error al verificar PIN de kiosco:", err);
+      setError("No se pudo verificar el PIN. Revise la sesión del evaluador o la conexión.");
     } finally {
       setPin("");
       setVerificando(false);
@@ -110,13 +119,17 @@ export function KioskLock({ motivo, onDesbloquear }: KioskLockProps) {
       </div>
 
       <div className={shake ? "animate-pulse" : undefined}>
-        <PinPad valor={pin} onCambio={setPin} deshabilitado={verificando || bloqueadoPorIntentos} />
+        <PinPad
+          valor={pin}
+          onCambio={setPin}
+          deshabilitado={verificando || cargandoAuth || bloqueadoPorIntentos}
+        />
       </div>
 
-      <div className="mt-6 h-6 text-sm text-red-400">
+      <div className="mt-6 min-h-6 text-center text-sm text-red-400">
         {error && (
-          <span className="flex items-center gap-1.5">
-            <AlertCircle className="h-4 w-4" /> {error}
+          <span className="inline-flex items-center gap-1.5">
+            <AlertCircle className="h-4 w-4 shrink-0" /> {error}
           </span>
         )}
       </div>
