@@ -1,3 +1,4 @@
+import { calcularTDAH, esCodigoTDAH } from "@/lib/scoring/custom/tdah";
 import type {
   Assessment,
   NivelRiesgo,
@@ -71,7 +72,10 @@ export function calcularPuntuacionesDirectas(
 
     case "personalizado":
     default:
-      // Los tests con algoritmo propio (p.ej. ADOS-2) deben resolverse con
+      if (esCodigoTDAH(test.codigo)) {
+        return calcularTDAH(test.codigo, respuestas).puntuacionesDirectas;
+      }
+      // Otros tests con algoritmo propio (p.ej. ADOS-2) se resuelven con
       // una función dedicada registrada en lib/scoring/custom/<codigo>.ts
       return { total: 0 };
   }
@@ -202,8 +206,12 @@ const BANDAS_PERFIL_SENSORIAL: Record<string, Record<string, BandaClasificacion[
 
 export function calcularClasificaciones(
   test: TestDefinition,
-  puntuacionesDirectas: Record<string, number>
+  puntuacionesDirectas: Record<string, number>,
+  respuestas?: Record<string, number | string>
 ): Record<string, string> {
+  if (esCodigoTDAH(test.codigo) && respuestas) {
+    return calcularTDAH(test.codigo, respuestas).clasificaciones;
+  }
   const tabla = BANDAS_PERFIL_SENSORIAL[test.codigo];
   if (!tabla) return {};
   const clasificaciones: Record<string, string> = {};
@@ -245,8 +253,12 @@ export function determinarNivelRiesgo(
   test: TestDefinition,
   puntuacionesDirectas: Record<string, number>,
   percentiles: Record<string, number>,
-  clasificaciones?: Record<string, string>
+  clasificaciones?: Record<string, string>,
+  respuestas?: Record<string, number | string>
 ): NivelRiesgo {
+  if (esCodigoTDAH(test.codigo) && respuestas) {
+    return calcularTDAH(test.codigo, respuestas).nivelRiesgo;
+  }
   const total = puntuacionesDirectas.total ?? Object.values(puntuacionesDirectas)[0] ?? 0;
   const cortes = CORTES_CLINICOS[test.codigo];
   if (cortes) {
@@ -281,8 +293,14 @@ export function calcularResultado(
 ): Omit<Result, "id"> {
   const puntuacionesDirectas = calcularPuntuacionesDirectas(test, assessment.respuestas);
   const percentiles = calcularPercentiles(tablasBaremo, test, paciente, puntuacionesDirectas);
-  const clasificaciones = calcularClasificaciones(test, puntuacionesDirectas);
-  const nivelRiesgo = determinarNivelRiesgo(test, puntuacionesDirectas, percentiles, clasificaciones);
+  const clasificaciones = calcularClasificaciones(test, puntuacionesDirectas, assessment.respuestas);
+  const nivelRiesgo = determinarNivelRiesgo(
+    test,
+    puntuacionesDirectas,
+    percentiles,
+    clasificaciones,
+    assessment.respuestas
+  );
 
   return {
     assessmentId: assessment.id,

@@ -37,6 +37,13 @@ export const CATEGORIAS: CategoriaInfo[] = [
     dot: "bg-teal-600",
     pill: "bg-teal-600 text-white",
   },
+  {
+    valor: "tdah",
+    etiqueta: "TDAH",
+    badge: "bg-indigo-50 text-indigo-700",
+    dot: "bg-indigo-600",
+    pill: "bg-indigo-600 text-white",
+  },
 ];
 
 export function infoCategoria(categoria: CategoriaTest): CategoriaInfo {

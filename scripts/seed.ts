@@ -1468,6 +1468,226 @@ const ADOS2_MODULO_3: TestDefinition = {
   })),
 };
 
+// ---------------------------------------------------------------------------
+// Escalas de TDAH (autoinforme)
+// ---------------------------------------------------------------------------
+
+const snapOpciones = [
+  { valor: 0, etiqueta: "Nada" },
+  { valor: 1, etiqueta: "Solo un poco" },
+  { valor: 2, etiqueta: "Bastante" },
+  { valor: 3, etiqueta: "Mucho" },
+];
+
+const SNAP_IV_TEXTOS: string[] = [
+  "A menudo no presta atención a detalles o comete errores por descuido",
+  "A menudo le cuesta mantener la atención en tareas o juegos",
+  "A menudo parece no escuchar cuando le hablan directamente",
+  "A menudo no sigue instrucciones y no termina tareas",
+  "A menudo le cuesta organizar tareas y actividades",
+  "A menudo evita tareas que requieren esfuerzo mental sostenido",
+  "A menudo pierde cosas necesarias para tareas",
+  "A menudo se distrae fácilmente con estímulos externos",
+  "A menudo es olvidadizo(a) en actividades cotidianas",
+  "A menudo mueve manos o pies o se retuerce en el asiento",
+  "A menudo se levanta del asiento en situaciones inapropiadas",
+  "A menudo corre o trepa en exceso cuando no es apropiado",
+  "A menudo le cuesta jugar o participar en actividades en silencio",
+  "A menudo está «en marcha» o actúa como «impulsado por motor»",
+  "A menudo habla en exceso",
+  "A menudo responde antes de que terminen la pregunta",
+  "A menudo le cuesta esperar su turno",
+  "A menudo interrumpe o se entromete en lo que hacen otros",
+  "A menudo pierde los estribos",
+  "A menudo discute con adultos",
+  "A menudo desafía activamente a adultos o se niega a obedecer",
+  "A menudo molesta deliberadamente a otras personas",
+  "A menudo culpa a otros de sus errores o conducta",
+  "A menudo es susceptible o se molesta fácilmente",
+  "A menudo está enojado(a) o resentido(a)",
+  "A menudo es malhumorado(a) o hostil",
+];
+
+const SNAP_IV_26: TestDefinition = {
+  id: "snap_iv_26",
+  codigo: "SNAP_IV",
+  nombre: "SNAP-IV (26 ítems · TDAH y oposición)",
+  tipo: "autoinforme",
+  categoria: "tdah",
+  descripcion:
+    "Escala de Swanson, Nolan y Pelham (26 ítems basados en criterios DSM) para padres/madres o docentes.",
+  instrucciones:
+    "Indique el grado en que el niño/a o adolescente presenta cada conducta (0 = Nada, 1 = Solo un poco, 2 = Bastante, 3 = Mucho).",
+  tiempoLimiteMin: 10,
+  algoritmoCalculo: "personalizado",
+  dominios: ["inatencion", "hiperactividad_impulsividad", "odd"],
+  requiereBaremo: false,
+  activo: true,
+  preguntas: SNAP_IV_TEXTOS.map((texto, i) => ({
+    id: `snap_${i + 1}`,
+    texto: `${i + 1}. ${texto}`,
+    tipo: "likert" as const,
+    dominio: i < 9 ? "inatencion" : i < 18 ? "hiperactividad_impulsividad" : "odd",
+    opciones: snapOpciones,
+  })),
+};
+
+const asrsOpciones = [
+  { valor: 0, etiqueta: "Nunca" },
+  { valor: 1, etiqueta: "Rara vez" },
+  { valor: 2, etiqueta: "Algunas veces" },
+  { valor: 3, etiqueta: "Con frecuencia" },
+  { valor: 4, etiqueta: "Muy frecuentemente" },
+];
+
+const ASRS_TEXTOS: string[] = [
+  "¿Con cuánta frecuencia tienes problemas para terminar los detalles finales de un proyecto, una vez que las partes más difíciles fueron concluidas?",
+  "¿Con cuánta frecuencia tienes dificultad para tener las cosas en orden cuando tienes que hacer una tarea que requiere organización?",
+  "¿Con cuánta frecuencia tienes problemas para recordar juntas de trabajo u otras obligaciones?",
+  "Cuando tienes una tarea que requiere mucha concentración, ¿con cuánta frecuencia evitas o retrasas empezarla?",
+  "¿Con cuánta frecuencia mueves o retuerces tus manos o pies cuando estás sentado por mucho tiempo?",
+  "¿Con cuánta frecuencia te sientes sobre-activo e impulsado a hacer cosas, como si te moviera un motor?",
+  "¿Con cuánta frecuencia cometes errores por falta de cuidado cuando estás trabajando en un proyecto aburrido o difícil?",
+  "¿Con cuánta frecuencia tienes dificultad para mantener atención cuando estás haciendo trabajos aburridos o repetitivos?",
+  "¿Con cuánta frecuencia tienes dificultad para concentrarte en lo que la gente te dice, aun cuando estén hablando contigo directamente?",
+  "¿Con cuánta frecuencia pierdes o tienes dificultad para encontrar cosas en la casa o en el trabajo?",
+  "¿Con cuánta frecuencia te distraes por ruidos o actividades alrededor de ti?",
+  "¿Con cuánta frecuencia te paras de tu asiento en juntas o en otras situaciones en las que se supone debes permanecer sentado?",
+  "¿Con cuánta frecuencia te sientes inquieto o nervioso?",
+  "¿Con cuánta frecuencia tienes dificultades para relajarte cuando tienes tiempo para ti?",
+  "¿Con cuánta frecuencia sientes que hablas demasiado cuando estás en reuniones sociales?",
+  "Cuando estás en una conversación, ¿con cuánta frecuencia te descubres terminando las oraciones de la gente que está hablando, antes de que ellos terminen?",
+  "¿Con cuánta frecuencia tienes dificultad para esperar tu turno en situaciones en que debes de hacerlo?",
+  "¿Con cuánta frecuencia interrumpes a otros cuando están ocupados?",
+];
+
+const ASRS_V1_1: TestDefinition = {
+  id: "asrs_v1_1",
+  codigo: "ASRS_V1_1",
+  nombre: "ASRS-V1.1 (Tamizaje TDAH en Adultos · 18 ítems)",
+  tipo: "autoinforme",
+  categoria: "tdah",
+  descripcion:
+    "Escala de Auto-Reporte de Síntomas de TDAH en Adultos (WHO). Parte A (ítems 1-6) de tamizaje y Parte B (ítems 7-18) complementaria.",
+  instrucciones:
+    "Conteste cada pregunta eligiendo la opción que mejor describa cómo se ha sentido y comportado en los últimos seis meses.",
+  tiempoLimiteMin: 5,
+  algoritmoCalculo: "personalizado",
+  dominios: ["parte_a_sombreados", "parte_b_sombreados"],
+  requiereBaremo: false,
+  activo: true,
+  preguntas: ASRS_TEXTOS.map((texto, i) => ({
+    id: `asrs_${i + 1}`,
+    texto: `${i + 1}. ${texto}`,
+    tipo: "likert" as const,
+    dominio: i < 6 ? "parte_a_sombreados" : "parte_b_sombreados",
+    opciones: asrsOpciones,
+  })),
+};
+
+const divaSiNo = [
+  { valor: 1, etiqueta: "Sí" },
+  { valor: 0, etiqueta: "No" },
+];
+
+const DIVA_A_CRITERIOS: { id: string; texto: string }[] = [
+  { id: "a1", texto: "A1. ¿A menudo no presta suficiente atención a los detalles o incurre en errores por olvidos en las tareas escolares, el trabajo u otras actividades?" },
+  { id: "a2", texto: "A2. ¿A menudo tiene dificultades para mantener la atención en las tareas o actividades de juego?" },
+  { id: "a3", texto: "A3. ¿A menudo parece que no escuche cuando se le habla directamente?" },
+  { id: "a4", texto: "A4. ¿A menudo no sigue las instrucciones y no cumple con las tareas o deberes en su lugar de trabajo o escuela?" },
+  { id: "a5", texto: "A5. ¿A menudo tiene dificultades para organizar tareas o actividades?" },
+  { id: "a6", texto: "A6. ¿A menudo evita (o le disgusta o es reticente a dedicarse a) tareas que requieren un esfuerzo mental sostenido?" },
+  { id: "a7", texto: "A7. ¿A menudo extravía objetos necesarios para realizar tareas o actividades (p. ej., llaves, agenda, material escolar, herramientas)?" },
+  { id: "a8", texto: "A8. ¿A menudo se distrae fácilmente por estímulos irrelevantes?" },
+  { id: "a9", texto: "A9. ¿A menudo es poco cuidadoso u olvidadizo en las actividades diarias?" },
+];
+
+const DIVA_HI_CRITERIOS: { id: string; texto: string }[] = [
+  { id: "hi1", texto: "H/I 1. ¿A menudo mueve o juega en exceso con las manos o los pies, o se retuerce en su asiento?" },
+  { id: "hi2", texto: "H/I 2. ¿A menudo abandona su asiento en situaciones en las que se espera que permanezca sentado?" },
+  { id: "hi3", texto: "H/I 3. ¿A menudo corre o salta excesivamente en situaciones inapropiadas (en adultos, sentimientos subjetivos de inquietud)?" },
+  { id: "hi4", texto: "H/I 4. ¿A menudo tiene dificultades para jugar o dedicarse tranquilamente a actividades de ocio?" },
+  { id: "hi5", texto: "H/I 5. ¿A menudo «está en marcha» o suele actuar como si «tuviese un motor»?" },
+  { id: "hi6", texto: "H/I 6. ¿A menudo habla mucho o en exceso?" },
+  { id: "hi7", texto: "H/I 7. ¿A menudo suelta de manera precipitada una respuesta antes de haber estado completada la pregunta?" },
+  { id: "hi8", texto: "H/I 8. ¿A menudo tiene dificultades para esperar su turno?" },
+  { id: "hi9", texto: "H/I 9. ¿A menudo interrumpe o se entromete en asuntos de los demás?" },
+];
+
+const DIVA_5: TestDefinition = {
+  id: "diva_5",
+  codigo: "DIVA_5",
+  nombre: "DIVA-5 (Evaluación TDAH en Adultos · DSM-5)",
+  tipo: "autoinforme",
+  categoria: "tdah",
+  descripcion:
+    "Evaluación estructurada de criterios DSM-5 para TDAH en adultos (síntomas actuales en edad adulta, retrospectivos en infancia 5-12 años, inicio y disfunción).",
+  instrucciones:
+    "Responda Sí o No para cada síntoma considerando por separado la edad adulta (últimos 6 meses o más) y la infancia (entre los 5 y los 12 años).",
+  tiempoLimiteMin: 25,
+  algoritmoCalculo: "personalizado",
+  dominios: [
+    "inatencion_adulto",
+    "inatencion_infancia",
+    "hiperactividad_adulto",
+    "hiperactividad_infancia",
+  ],
+  requiereBaremo: false,
+  activo: true,
+  preguntas: [
+    ...DIVA_A_CRITERIOS.flatMap((c) => [
+      {
+        id: `diva_${c.id}_adulto`,
+        texto: `${c.texto} (Edad adulta · últimos 6 meses o más)`,
+        tipo: "si_no" as const,
+        dominio: "inatencion_adulto",
+        opciones: divaSiNo,
+      },
+      {
+        id: `diva_${c.id}_infancia`,
+        texto: `${c.texto} (Infancia · 5 a 12 años)`,
+        tipo: "si_no" as const,
+        dominio: "inatencion_infancia",
+        opciones: divaSiNo,
+      },
+    ]),
+    ...DIVA_HI_CRITERIOS.flatMap((c) => [
+      {
+        id: `diva_${c.id}_adulto`,
+        texto: `${c.texto} (Edad adulta · últimos 6 meses o más)`,
+        tipo: "si_no" as const,
+        dominio: "hiperactividad_adulto",
+        opciones: divaSiNo,
+      },
+      {
+        id: `diva_${c.id}_infancia`,
+        texto: `${c.texto} (Infancia · 5 a 12 años)`,
+        tipo: "si_no" as const,
+        dominio: "hiperactividad_infancia",
+        opciones: divaSiNo,
+      },
+    ]),
+    {
+      id: "diva_criterio_b",
+      texto: "Criterio B. ¿Los síntomas citados los ha presentado desde siempre (algunos ya estaban presentes antes de los 12 años)?",
+      tipo: "si_no" as const,
+      opciones: divaSiNo,
+    },
+    {
+      id: "diva_disfuncion_adulto",
+      texto: "Criterio C (Adulto). ¿Los síntomas causan disfunción en 2 o más áreas (trabajo/educación, relaciones, contactos sociales, ocio, autoimagen)?",
+      tipo: "si_no" as const,
+      opciones: divaSiNo,
+    },
+    {
+      id: "diva_disfuncion_infancia",
+      texto: "Criterio C (Infancia/Adolescencia). ¿Los síntomas causaron disfunción en 2 o más áreas durante la infancia o adolescencia?",
+      tipo: "si_no" as const,
+      opciones: divaSiNo,
+    },
+  ],
+};
+
 const CATALOGO: TestDefinition[] = [
   PHQ9,
   GAD7,
@@ -1486,6 +1706,9 @@ const CATALOGO: TestDefinition[] = [
   ADOS2_MODULO_T,
   ADOS2_MODULO_2,
   ADOS2_MODULO_3,
+  SNAP_IV_26,
+  ASRS_V1_1,
+  DIVA_5,
 ];
 
 const BAREMOS_EJEMPLO: NormativeTable[] = [

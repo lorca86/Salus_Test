@@ -75,8 +75,14 @@ export function LiveTestRunner({
     const percentiles = pacienteParaBaremo
       ? calcularPercentiles(tablas, test, pacienteParaBaremo, puntuacionesDirectas)
       : {};
-    const clasificaciones = calcularClasificaciones(test, puntuacionesDirectas);
-    const nivelRiesgo = determinarNivelRiesgo(test, puntuacionesDirectas, percentiles, clasificaciones);
+    const clasificaciones = calcularClasificaciones(test, puntuacionesDirectas, respuestas);
+    const nivelRiesgo = determinarNivelRiesgo(
+      test,
+      puntuacionesDirectas,
+      percentiles,
+      clasificaciones,
+      respuestas
+    );
     return { puntuacionesDirectas, percentiles, clasificaciones, nivelRiesgo };
   }, [test, respuestas, pacienteSeleccionado, tablas]);
 

@@ -60,7 +60,7 @@ export type AlgoritmoCalculo =
   | "conteo_categoria"
   | "personalizado";
 
-export type CategoriaTest = "psicologia" | "autismo" | "laboral" | "pedagogia";
+export type CategoriaTest = "psicologia" | "autismo" | "laboral" | "pedagogia" | "tdah";
 
 export interface TestDefinition {
   id: string;
