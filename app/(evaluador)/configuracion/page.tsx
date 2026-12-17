@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { doc, writeBatch } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { CATALOGO, BAREMOS_EJEMPLO } from "@/lib/seedData";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/useAuth";
@@ -18,8 +21,34 @@ export default function ConfiguracionPage() {
   const [guardando, setGuardando] = useState(false);
   const [pinGuardadoEnSesion, setPinGuardadoEnSesion] = useState(false);
   const [avisoTablet, setAvisoTablet] = useState<string | null>(null);
+  const [sincronizandoCatalogo, setSincronizandoCatalogo] = useState(false);
+  const [mensajeCatalogo, setMensajeCatalogo] = useState<string | null>(null);
 
   const tienePin = Boolean(perfil?.pinSeguridad && perfil?.pinSalt) || pinGuardadoEnSesion;
+
+  async function sincronizarCatalogo() {
+    if (!usuario) return;
+    setSincronizandoCatalogo(true);
+    setMensajeCatalogo(null);
+    try {
+      const batch = writeBatch(db);
+      for (const test of CATALOGO) {
+        batch.set(doc(db, "tests", test.id), test);
+      }
+      for (const tabla of BAREMOS_EJEMPLO) {
+        batch.set(doc(db, "normative_tables", tabla.id), tabla);
+      }
+      await batch.commit();
+      setMensajeCatalogo(
+        `Catálogo actualizado correctamente (${CATALOGO.length} pruebas disponibles).`
+      );
+    } catch (err) {
+      console.error("Error al sincronizar catálogo:", err);
+      setMensajeCatalogo("No se pudo actualizar el catálogo. Verifique su conexión y permisos.");
+    } finally {
+      setSincronizandoCatalogo(false);
+    }
+  }
 
   async function guardarPin(e: React.FormEvent) {
     e.preventDefault();
@@ -126,6 +155,23 @@ export default function ConfiguracionPage() {
         {avisoTablet && <p className="mb-3 text-sm text-red-600">{avisoTablet}</p>}
         <Button variant="secondary" disabled={!tienePin} onClick={configurarEstaTablet}>
           Configurar esta tablet
+        </Button>
+      </Card>
+
+      <Card>
+        <h2 className="mb-1 text-lg font-semibold text-clinical-slate-800">Catálogo de pruebas</h2>
+        <p className="mb-4 text-sm text-clinical-slate-500">
+          Sincroniza las pruebas del sistema (incluyendo las nuevas escalas de TDAH) con tu base de datos.
+        </p>
+        {mensajeCatalogo && (
+          <p className="mb-3 text-sm text-clinical-slate-700">{mensajeCatalogo}</p>
+        )}
+        <Button
+          variant="secondary"
+          disabled={sincronizandoCatalogo}
+          onClick={() => void sincronizarCatalogo()}
+        >
+          {sincronizandoCatalogo ? "Actualizando…" : "Actualizar catálogo de pruebas"}
         </Button>
       </Card>
     </div>
